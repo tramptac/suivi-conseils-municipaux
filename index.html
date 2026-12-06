@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Suivi des conseils municipaux</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Plan : trois niveaux de lecture. 1) une phrase par décision, 2) le détail au clic, 3) le document de la mairie.
+   Une seule audace graphique : la bande des sièges, réservée aux votes non unanimes.
+   Les données de chaque commune sont dans data/<commune>.json, un enregistrement par ligne. */
+:root{--paper:#F2F4F1;--surface:#FFFFFF;--ink:#15201C;--muted:#586760;--rule:#D2D9D4;--accent:#0C5C6E;--accent-ink:#FFFFFF;
+--pour:#2E7250;--contre:#B5452F;--abst:#B88A1B;--vide:#C3CCC7;
+--display:"Archivo","Arial Narrow",Arial,sans-serif;--body:"Atkinson Hyperlegible",Verdana,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#0F1513;--surface:#161E1B;--ink:#E5ECE8;--muted:#98A69F;--rule:#2A3531;--accent:#74C5D4;--accent-ink:#0B1A1E;--pour:#6DBE93;--contre:#E6836E;--abst:#DDBB58;--vide:#3A4741}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#0F1513;--surface:#161E1B;--ink:#E5ECE8;--muted:#98A69F;--rule:#2A3531;--accent:#74C5D4;--accent-ink:#0B1A1E;--pour:#6DBE93;--contre:#E6836E;--abst:#DDBB58;--vide:#3A4741}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:1.0625rem;line-height:1.55}
+.wrap{max-width:54rem;margin:0 auto;padding:0 clamp(1rem,4vw,2.5rem)}
+h1,h2,h3{font-family:var(--display);font-stretch:75%;text-wrap:balance;margin:0;line-height:1.05}
+h2{font-size:clamp(1.8rem,5vw,2.6rem);font-weight:800;letter-spacing:-.01em}
+a{color:var(--accent);text-underline-offset:.18em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:2px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+section{padding:clamp(2rem,5vw,3.25rem) 0;border-top:1px solid var(--rule)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.mast{padding:clamp(1.25rem,4vw,2.25rem) 0 clamp(1.5rem,4vw,2.25rem)}
+.eyebrow{font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:space-between}
+.communes{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.1rem}
+.commune{font-family:var(--display);font-stretch:80%;font-weight:700;font-size:.98rem;padding:.35rem .85rem;border:1px solid var(--rule);border-radius:999px;color:var(--ink);text-decoration:none}
+.commune:hover{border-color:var(--ink)}
+.commune[aria-current="page"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.mast h1{font-size:clamp(3rem,13vw,7.5rem);font-weight:800;font-stretch:62%;letter-spacing:-.02em;line-height:.9;margin-top:1.25rem;overflow-wrap:anywhere}
+.mast .lede{font-size:clamp(1.2rem,3vw,1.5rem);line-height:1.3;margin:.8rem 0 0;font-weight:700}
+.seats{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin-top:1.25rem;font-size:.95rem}
+.next{margin:.6rem 0 0;font-size:.95rem}
+/* bande des sièges (en-tête) et barre de vote (lignes) */
+.cells{display:grid;gap:2px;width:15rem;max-width:100%;height:.8rem;flex:none}
+.cells i{display:block;background:var(--vide);border-radius:1px}
+.cells i.g0{background:var(--accent)}.cells i.g1{background:var(--muted)}.cells i.g2{background:var(--ink)}.cells i.g3{background:var(--accent);opacity:.45}
+.bar{display:inline-flex;width:7.25rem;height:.7rem;gap:1px;flex:none}
+.bar i{display:block;background:var(--vide);min-width:2px}
+.bar i.pour{background:var(--pour)}.bar i.contre{background:var(--contre)}.bar i.abst{background:var(--abst)}
+.bar i.la{background:var(--accent)}.bar i.lb{background:var(--muted)}
+</style>
+<header class="mast">
+ <div class="wrap">
+  <div class="eyebrow"><span>Suivi citoyen indépendant, non affilié aux mairies</span><span id="maj"></span></div>
+  <nav class="communes" aria-label="Communes suivies" id="nav"></nav>
+  <h1 id="nom">Gières</h1>
+  <p class="lede">Le conseil municipal en une minute.</p>
+  <div class="seats">
+   <div class="cells" role="img" id="seatStrip"></div>
+   <span id="seatText"></span>
+  </div>
+  <p class="next" id="prochain"></p>
+ </div>
+</header>
+
+<style>
+.facts{font-family:var(--mono);font-size:.85rem;color:var(--muted);margin:.6rem 0 0}
+.facts a{white-space:nowrap}
+.snote{font-size:.92rem;color:var(--muted);margin:.6rem 0 0;max-width:66ch}
+.hl{border-top:2px solid var(--ink);margin-top:1.1rem}
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+details.h{border-bottom:1px solid var(--rule)}
+details.h>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 1.25rem;gap:.35rem 1.25rem;align-items:baseline;padding:.95rem 0}
+.hs{font-size:clamp(1.12rem,2.6vw,1.3rem);line-height:1.32}
+.hs b{font-weight:700}
+details>summary::after{content:"+";font-family:var(--mono);color:var(--accent);font-size:1.1rem;text-align:center}
+details[open]>summary::after{content:"\2212"}
+details>summary:hover .hs,details.r>summary:hover .rt{text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:.2em}
+.vt{font-size:.85rem;color:var(--muted);display:inline-flex;gap:.5rem;align-items:center;white-space:nowrap}
+.vt.ok::before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--pour);flex:none}
+.vt.split{color:var(--ink);font-weight:700}
+.vt.warn{color:var(--ink)}
+.vt.warn::before{content:"";width:.55rem;height:.55rem;background:var(--abst);flex:none}
+.vt.wrapok{white-space:normal;max-width:17rem}
+.det{display:grid;gap:1rem;padding:.1rem 0 1.2rem;max-width:66ch}
+.det article{border-left:3px solid var(--rule);padding-left:.9rem}
+.det h4{margin:0;font-size:1rem;line-height:1.3}
+.det p{margin:.3rem 0 0}
+.det .meta{font-size:.88rem;color:var(--muted)}
+details.more{border-bottom:1px solid var(--rule)}
+details.more>summary{display:grid;grid-template-columns:minmax(0,1fr) 1.25rem;gap:1.25rem;padding:.85rem 0;font-weight:700;color:var(--accent)}
+details.r{border-top:1px solid var(--rule)}
+details.r>summary{display:grid;grid-template-columns:5.9rem minmax(0,1fr) auto 1.25rem;gap:.2rem 1rem;align-items:baseline;padding:.55rem 0;font-size:.98rem}
+details.r .num{font-family:var(--mono);font-size:.8rem;color:var(--muted);white-space:nowrap}
+.rule-note{font-size:.9rem;color:var(--muted);margin:1rem 0 0;max-width:62ch}
+.pub{list-style:none;margin:.6rem 0 0;padding:0}
+.pub li{display:grid;grid-template-columns:4.2rem minmax(0,1fr);gap:.75rem;padding:.3rem 0}
+.pub .mono{font-size:.85rem;color:var(--muted);padding-top:.12rem}
+h3.sub{font-size:1.25rem;font-weight:700;margin-top:2rem}
+.state{padding:1.5rem 0;color:var(--muted)}
+@media (max-width:640px){
+ details.h>summary{grid-template-columns:minmax(0,1fr) 1.25rem}
+ details.h>summary .vt{grid-column:1;grid-row:2;white-space:normal}
+ details.r>summary{grid-template-columns:minmax(0,1fr) 1.25rem}
+ details.r>summary .num,details.r>summary .rt{grid-column:1}
+ details.r>summary .vt{grid-column:1;white-space:normal}
+ details.r>summary::after{grid-column:2;grid-row:1}
+}
+</style>
+<section id="dernier">
+ <div class="wrap">
+  <h2 id="h2Latest">Le dernier conseil, l'essentiel</h2>
+  <p class="facts" id="factsLatest"></p>
+  <p class="snote" id="noteLatest" hidden></p>
+  <div class="hl" id="latest"><p class="state">Chargement des décisions…</p></div>
+  <p class="rule-note">L'essentiel est une sélection : les votes disputés d'abord, puis ce qui change quelque chose pour les habitants (un lieu, un service, une aide, un tarif). Tout le reste est à un clic.</p>
+  <div id="pubBlock" hidden>
+   <h3 class="sub">Publié cette semaine</h3>
+   <ul class="pub" id="pubs"></ul>
+  </div>
+ </div>
+</section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1.1rem 0 0}
+.field{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:.55rem .75rem;min-width:0;max-width:100%}
+input.field{flex:1 1 14rem}
+.switch{display:inline-flex;gap:.5rem;align-items:center;font-size:.95rem;cursor:pointer}
+.switch input{width:1.1rem;height:1.1rem;accent-color:var(--accent)}
+.count{font-family:var(--mono);font-size:.85rem;color:var(--muted);margin:.9rem 0 0}
+.session{margin-top:2.5rem}
+.session h3{font-size:1.6rem;font-weight:800}
+.results{margin-top:.6rem;border-bottom:1px solid var(--rule)}
+.btn{font:inherit;font-weight:700;color:var(--accent);background:transparent;border:1px solid var(--rule);border-radius:4px;padding:.5rem .9rem;cursor:pointer;margin-top:1rem}
+.btn:hover{border-color:var(--accent)}
+</style>
+<section id="mandat">
+ <div class="wrap">
+  <h2>Chercher une décision</h2>
+  <div class="tools">
+   <input class="field" id="q" type="search" aria-label="Chercher dans toutes les décisions" placeholder="Un mot : école, subvention, tarifs…" autocomplete="off">
+   <select class="field" id="selTheme" aria-label="Thème"></select>
+   <label class="switch" for="onlySplit"><input type="checkbox" id="onlySplit"> Votes non unanimes</label>
+  </div>
+  <p class="count" id="count" aria-live="polite" hidden></p>
+  <div class="results" id="results" hidden></div>
+  <div id="previous">
+   <h3 class="sub" id="prevTitle">Les séances précédentes</h3>
+   <div id="sessions"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.arr{list-style:none;margin:1rem 0 0;padding:0;border-top:2px solid var(--ink)}
+.arr li{display:grid;grid-template-columns:4.2rem minmax(0,1fr) auto;gap:.3rem 1rem;padding:.55rem 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.arr .mono{font-size:.85rem;color:var(--muted)}
+.tag{font-size:.8rem;border:1px solid var(--rule);border-radius:3px;padding:.05rem .45rem;color:var(--muted);white-space:nowrap}
+.hint{font-size:.9rem;color:var(--muted);margin:.6rem 0 0;max-width:62ch}
+@media (max-width:640px){.arr li{grid-template-columns:4.2rem minmax(0,1fr)}.arr li .tag{grid-column:2;justify-self:start}}
+</style>
+<section id="arretes" hidden>
+ <div class="wrap">
+  <h2>Dans ma rue</h2>
+  <p class="hint" id="arrNote"></p>
+  <div class="tools">
+   <input class="field" id="qa" type="search" list="rues" aria-label="Chercher une rue" placeholder="Ma rue…" autocomplete="off">
+   <datalist id="rues"></datalist>
+   <select class="field" id="selCat" aria-label="Catégorie"></select>
+  </div>
+  <ul class="arr" id="arrList"></ul>
+  <button class="btn" type="button" id="arrMore"></button>
+ </div>
+</section>
+
+<style>
+.src p{max-width:62ch;margin:.8rem 0 0}
+.src details{margin-top:1rem;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.src details>summary{display:grid;grid-template-columns:minmax(0,1fr) 1.25rem;gap:1.25rem;padding:.85rem 0;font-weight:700;color:var(--accent)}
+.src ul{margin:0 0 1rem;padding-left:1.1rem;display:grid;gap:.5rem;max-width:66ch}
+footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;color:var(--muted)}
+</style>
+<section id="sources" class="src">
+ <div class="wrap">
+  <h2>D'où ça vient</h2>
+  <p id="srcLinks"></p>
+  <p>Les résumés sont rédigés par une IA et peuvent contenir des erreurs. Le document d'origine, en lien dans chaque détail, fait foi.</p>
+  <details>
+   <summary>Les limites à connaître</summary>
+   <ul id="limits"></ul>
+  </details>
+ </div>
+</section>
+
+<footer>
+ <div class="wrap">Prototype de suivi citoyen. Ce site n'est pas un site officiel et n'est affilié à aucune mairie.</div>
+</footer>
+
+<script>
+(function(){
+ const COMMUNES = [["gieres","Gières"],["saint-martin-d-heres","Saint-Martin-d'Hères"],["la-tronche","La Tronche"],["grenoble","Grenoble"]];
+ const THEMES = {inst:"Institutions et vie du conseil", part:"Participation citoyenne", fin:"Finances et budget", pers:"Personnel municipal",
+  urb:"Urbanisme, travaux et logement", edu:"École, enfance et jeunesse", sol:"Solidarités et santé", cult:"Culture, sport et associations",
+  env:"Environnement et énergie", secu:"Prévention et sécurité", metro:"Métropole et partenaires", inter:"Action internationale", voeux:"Vœux et prises de position"};
+ const CATS = {voirie:"Chantier ou voirie", stat:"Circulation et stationnement", evt:"Événement", equip:"Équipement et cadre de vie", adm:"Administration", autre:"Autre"};
+ const SHARED_LIMITS = ["Quand le résultat d'un vote n'est pas lisible ou pas publié, c'est indiqué au lieu d'être deviné.", "Le choix de l'essentiel et le classement par thème sont ceux de ce site, pas ceux des mairies."];
+ const $ = id => document.getElementById(id);
+ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/['’]/g," ").toLowerCase();
+ const MOIS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+ const MOISL = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+ const court = iso => { const p = iso.split("-"); return (+p[2]) + (p[2]==="01"?"er":"") + " " + MOIS[+p[1]-1]; };
+ const longd = iso => { const p = iso.split("-"); return (+p[2]) + (p[2]==="01"?"er":"") + " " + MOISL[+p[1]-1] + " " + p[0]; };
+ const plur = (n, s, p) => n + " " + (n > 1 ? p : s);
+ const isSplit = v => v.k==="p" || v.k==="l" || v.k==="q";
+ const hasContre = v => (v.k==="p" && v.contre > 0) || v.k==="l";
+ const numLabel = n => /^\d+$/.test(n) ? "n° " + n : n;
+ const cache = {};
+ let C = null;                      // commune affichée
+ const state = {q:"", th:"", split:false};
+ const stA = {q:"", c:"", all:false}, SHORT = 8;
+
+ async function load(slug){
+  if(cache[slug]) return cache[slug];
+  const r = await fetch("data/" + slug + ".json");
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const o = {meta:{}, S:[], D:[], H:{}, P:[], A:[], byKey:{}};
+  for(const x of await r.json()){
+   if(x.type==="meta") o.meta = x;
+   else if(x.type==="session") o.S.push(x);
+   else if(x.type==="delib"){ o.D.push(x); o.byKey[x.s+"|"+x.n] = x; }
+   else if(x.type==="essentiel") (o.H[x.s] = o.H[x.s] || []).push(x);
+   else if(x.type==="publication") o.P.push(x);
+   else if(x.type==="arrete") o.A.push(x);
+  }
+  o.S.sort((a,b) => a.id < b.id ? 1 : -1);
+  o.A.sort((a,b) => a.d < b.d ? 1 : -1);
+  return cache[slug] = o;
+ }
+
+ function bar(parts){
+  const total = C.meta.sieges || 0; let used = 0, h = "";
+  parts.forEach(([n, k]) => { if(n){ h += '<i class="'+k+'" style="flex:'+n+'"></i>'; used += n; } });
+  if(total > used) h += '<i style="flex:'+(total-used)+'"></i>';
+  return '<span class="bar" aria-hidden="true">'+h+'</span>';
+ }
+ function voteLabel(v){
+  const n = v.note ? " " + v.note : "";
+  if(v.k==="u") return "Unanimité." + n;
+  if(v.k==="a") return "Pas de vote : le conseil prend acte.";
+  if(v.k==="r") return "Reportée à un prochain conseil.";
+  if(v.k==="l") return "Scrutin secret : " + v.a + " voix pour la liste de la majorité, " + v.b + " pour celle de l'opposition.";
+  if(v.k==="p"){ const t = []; if(v.pour != null) t.push(v.pour + " pour"); if(v.abst) t.push(plur(v.abst,"abstention","abstentions")); if(v.contre) t.push(v.contre + " contre"); return t.join(" · ") + "." + n; }
+  return v.note || "";
+ }
+ function tag(v){
+  if(v.k==="u") return '<span class="vt ok">Unanimité</span>';
+  if(v.k==="a") return '<span class="vt">Sans vote</span>';
+  if(v.k==="r") return '<span class="vt warn">Reportée</span>';
+  if(v.k==="q") return '<span class="vt warn">Vote à vérifier</span>';
+  if(v.k==="i") return '<span class="vt">'+esc(v.tag || "Vote non précisé")+'</span>';
+  if(v.k==="l") return '<span class="vt split">'+bar([[v.a,"la"],[v.b,"lb"]])+v.a+' voix · '+v.b+' voix</span>';
+  let txt = v.tag;
+  if(!txt){ const t = []; if(v.rej) t.push("Rejeté"); if(v.pour != null) t.push(v.pour + " pour"); else if(!v.rej) t.push("Adoptée"); if(v.abst) t.push(v.abst + " abst."); if(v.contre) t.push(v.contre + " contre"); txt = t.join(" · "); }
+  return '<span class="vt split">'+bar([[v.pour,"pour"],[v.abst,"abst"],[v.contre,"contre"]])+esc(txt)+'</span>';
+ }
+ function groupTag(h){
+  if(h.vt) return '<span class="vt wrapok'+(h.w?' warn':'')+'">'+esc(h.vt)+'</span>';
+  const vs = h.n.map(n => C.byKey[h.s+"|"+n].v), first = JSON.stringify(vs[0]);
+  return vs.every(v => JSON.stringify(v)===first) ? tag(vs[0]) : '<span class="vt">Votes différents, voir le détail</span>';
+ }
+ const sessionOf = id => C.S.find(s => s.id === id);
+ function links(d){
+  const s = sessionOf(d.s), out = ['<a href="'+esc(s.src)+'">'+esc(s.srcLabel || "Document de la mairie (PDF)")+'</a>'];
+  if(d.acte) out.push('<a href="'+esc(d.acte)+'">Acte officiel</a>');
+  return out.join(" · ");
+ }
+ function detail(d){
+  return '<article><h4>'+esc(d.t)+'</h4>'+(d.x?'<p>'+esc(d.x)+'</p>':'')+'<p><strong>Vote.</strong> '+esc(voteLabel(d.v))+'</p>'+
+   '<p class="meta"><span class="mono">'+esc(numLabel(d.n))+'</span> · '+esc(THEMES[d.th] || "")+(d.r?' · présenté par '+esc(d.r):'')+' · '+links(d)+'</p></article>';
+ }
+ const hlRow = h => '<details class="h"><summary><span class="hs">'+h.c+'</span>'+groupTag(h)+'</summary><div class="det">'+h.n.map(n => detail(C.byKey[h.s+"|"+n])).join("")+'</div></details>';
+ const row = (d, withDate) => '<details class="r"><summary><span class="num">'+(withDate && C.S.length > 1 ? court(d.s)+' · ' : '')+esc(numLabel(d.n))+'</span><span class="rt">'+esc(d.t)+'</span>'+tag(d.v)+'</summary><div class="det">'+detail(d)+'</div></details>';
+
+ function facts(s){
+  const r = C.D.filter(d => d.s===s.id), t = [r.length ? plur(r.length,"point","points") + " à l'ordre du jour" : "aucune délibération dans le document publié"];
+  if(!r.length){}
+  else if(r.every(d => d.v.k==="i")) t.push("résultats des votes non publiés");
+  else {
+   const nu = r.filter(d => isSplit(d.v)).length, wc = r.filter(d => hasContre(d.v)).length, rep = r.filter(d => d.v.k==="r").length;
+   t.push(nu ? plur(nu,"vote non unanime","votes non unanimes") + (wc && wc < nu ? ", dont " + wc + " avec des voix contre" : "") : "aucun vote non unanime connu");
+   if(rep) t.push(plur(rep,"point reporté","points reportés"));
+  }
+  return esc(t.join(" · ")) + (s.docs && s.docs.length ? " · " + s.docs.map(x => '<a href="'+esc(x[1])+'">'+esc(x[0])+'</a>').join(" · ") : "");
+ }
+ function block(s){
+  const hs = C.H[s.id] || [], inH = new Set(); hs.forEach(h => h.n.forEach(n => inH.add(n)));
+  const rest = C.D.filter(d => d.s===s.id && !inH.has(d.n));
+  return hs.map(hlRow).join("") + (rest.length ? '<details class="more"><summary>'+(hs.length?'Les ':'Voir les ')+plur(rest.length,"autre point","autres points")+' de la séance</summary><div>'+rest.map(d => row(d)).join("")+'</div></details>' : "");
+ }
+
+ function renderSearch(){
+  const q = norm(state.q).trim(), active = !!(q || state.th || state.split);
+  $("results").hidden = $("count").hidden = !active; $("previous").hidden = active;
+  if(!active) return;
+  const rows = C.D.filter(d => (!state.th || d.th===state.th) && (!state.split || isSplit(d.v)) &&
+   (!q || norm([d.n,d.t,d.x||"",d.r||"",d.a||"",THEMES[d.th]||"",voteLabel(d.v)].join(" ")).includes(q)));
+  $("count").textContent = plur(rows.length,"décision trouvée","décisions trouvées") + " sur " + C.D.length;
+  $("results").innerHTML = rows.length ? rows.map(d => row(d, true)).join("") : '<p class="state">Rien ne correspond. Essayez un autre mot ou retirez un filtre.</p>';
+ }
+ function renderA(){
+  const q = norm(stA.q).trim(), filtered = !!(q || stA.c);
+  const rows = C.A.filter(a => (!stA.c || a.cat===stA.c) && (!q || norm(a.n+" "+a.t+" "+(a.alias||"")).includes(q)));
+  const shown = (filtered || stA.all) ? rows : rows.slice(0, SHORT);
+  $("arrList").innerHTML = shown.length ? shown.map(a => '<li><span class="mono">'+court(a.d)+'</span>'+(a.url?'<a href="'+esc(a.url)+'">'+esc(a.t)+'</a>':'<span>'+esc(a.t)+'</span>')+'<span class="tag">'+esc(CATS[a.cat]||"Autre")+'</span></li>').join("")
+   : '<li><span></span><span class="muted">Aucun arrêté ne correspond.</span></li>';
+  const b = $("arrMore"); b.hidden = filtered || rows.length <= SHORT;
+  b.textContent = stA.all ? "Réduire la liste" : "Afficher les " + rows.length + " arrêtés";
+ }
+
+ function render(){
+  const m = C.meta, N = m.sieges || 0;
+  $("nom").textContent = m.nom;
+  $("maj").textContent = m.maj ? "Mis à jour le " + longd(m.maj) : "";
+  // sièges
+  let cells = "";
+  if(m.groupes && m.groupes.length) m.groupes.forEach((g, i) => { for(let k=0;k<g.n;k++) cells += '<i class="g'+i+'"></i>'; });
+  else for(let k=0;k<N;k++) cells += '<i class="g1"></i>';
+  const strip = $("seatStrip"); strip.style.gridTemplateColumns = "repeat("+N+",minmax(0,1fr))"; strip.innerHTML = cells;
+  const gtxt = m.groupes && m.groupes.length ? " : " + m.groupes.map(g => g.n + " " + g.nom).join(", ") : "";
+  strip.setAttribute("aria-label", N + " sièges" + gtxt);
+  $("seatText").innerHTML = "<strong>" + N + " élus</strong>" + esc(gtxt) + ". Maire : " + esc(m.maire) + ".";
+  $("prochain").innerHTML = m.prochain ? "<strong>Prochain conseil.</strong> " + esc(m.prochain) : "";
+  // dernier conseil
+  const last = C.S[0];
+  $("h2Latest").textContent = last ? last.label.replace(/ \d{4}$/, "") + ", l'essentiel" : "Aucun conseil chargé";
+  $("factsLatest").innerHTML = last ? facts(last) : "";
+  $("noteLatest").hidden = !(last && last.note); $("noteLatest").textContent = last && last.note || "";
+  $("latest").innerHTML = last ? block(last) : "";
+  $("pubBlock").hidden = !C.P.length;
+  $("pubs").innerHTML = C.P.map(p => '<li><span class="mono">'+court(p.d)+'</span><span>'+p.c+'</span></li>').join("");
+  // séances précédentes et recherche
+  const prev = C.S.slice(1);
+  $("sessions").innerHTML = prev.length ? prev.map(s => '<div class="session"><h3>'+esc(s.label)+'</h3><p class="facts">'+facts(s)+'</p>'+(s.note?'<p class="snote">'+esc(s.note)+'</p>':'')+'<div class="hl">'+block(s)+'</div></div>').join("")
+   : '<p class="state">Les séances précédentes ne sont pas encore chargées pour cette commune. Chaque nouveau conseil sera ajouté ici.</p>';
+  $("selTheme").innerHTML = '<option value="">Tous les thèmes</option>' + Object.keys(THEMES).filter(k => C.D.some(d => d.th===k)).map(k => '<option value="'+k+'">'+esc(THEMES[k])+' ('+C.D.filter(d=>d.th===k).length+')</option>').join("");
+  state.q = ""; state.th = ""; state.split = false; $("q").value = ""; $("onlySplit").checked = false;
+  renderSearch();
+  // arrêtés
+  $("arretes").hidden = !C.A.length;
+  if(C.A.length){
+   $("arrNote").textContent = m.noteArretes || "";
+   $("rues").innerHTML = (m.rues || []).map(r => '<option value="'+esc(r)+'">').join("");
+   $("selCat").innerHTML = '<option value="">Toutes les catégories</option>' + Object.keys(CATS).filter(k => C.A.some(a => a.cat===k)).map(k => '<option value="'+k+'">'+esc(CATS[k])+' ('+C.A.filter(a=>a.cat===k).length+')</option>').join("");
+   stA.q = ""; stA.c = ""; stA.all = false; $("qa").value = "";
+   renderA();
+  }
+  // sources
+  $("srcLinks").innerHTML = "Tout vient des documents publiés par la mairie : " + (m.sources || []).map(s => '<a href="'+esc(s[1])+'">'+esc(s[0].charAt(0).toLowerCase()+s[0].slice(1))+'</a>').join(", ") + ".";
+  $("limits").innerHTML = SHARED_LIMITS.concat(m.limites || []).map(l => "<li>"+esc(l)+"</li>").join("");
+ }
+
+ function current(){ const h = location.hash.replace(/^#/, ""); return COMMUNES.some(c => c[0]===h) ? h : COMMUNES[0][0]; }
+ async function show(){
+  const slug = current();
+  $("nav").innerHTML = COMMUNES.map(c => '<a class="commune" href="#'+c[0]+'"'+(c[0]===slug?' aria-current="page"':'')+'>'+esc(c[1])+'</a>').join("");
+  $("nom").textContent = COMMUNES.find(c => c[0]===slug)[1];
+  try { C = await load(slug); if(current() === slug) render(); }
+  catch(e){ if(current() === slug){ $("latest").innerHTML = '<p class="state">Les données de cette commune n\'ont pas pu être chargées. Rechargez la page pour réessayer.</p>'; $("factsLatest").textContent = ""; $("sessions").innerHTML = ""; } }
+ }
+ $("q").addEventListener("input", e => { state.q = e.target.value; if(C) renderSearch(); });
+ $("selTheme").addEventListener("change", e => { state.th = e.target.value; if(C) renderSearch(); });
+ $("onlySplit").addEventListener("change", e => { state.split = e.target.checked; if(C) renderSearch(); });
+ $("qa").addEventListener("input", e => { stA.q = e.target.value; if(C) renderA(); });
+ $("selCat").addEventListener("change", e => { stA.c = e.target.value; if(C) renderA(); });
+ $("arrMore").addEventListener("click", () => { stA.all = !stA.all; if(C) renderA(); });
+ window.addEventListener("hashchange", show);
+ show();
+})();
+</script>
+</body>
+</html>
