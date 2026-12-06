@@ -1,5 +1,0 @@
-# PDF à lire : une adresse par ligne. Modifier ce fichier lance la lecture.
-# Relecture des votes peu lisibles de La Tronche (30 mars, 18 mai, 29 juin 2026)
-https://www.latronche.fr/cms_viewFile.php?idtf=1133&path=CM-30-03-26.pdf
-https://www.latronche.fr/cms_viewFile.php?idtf=1165&path=CM-18-05-26.pdf
-https://www.latronche.fr/cms_viewFile.php?idtf=1264&path=CM-29-06-26.pdf
