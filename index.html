@@ -343,7 +343,7 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
    if(g.fold) return '<details class="fold"><summary><b>'+esc(gnom(g))+'</b> · '+plur(it.length,"point","points")+' ('+esc(g.ex)+')</summary>'+it.map(d => row(d)).join("")+'</details>';
    return '<div class="grp"><h4>'+esc(gnom(g))+'<span>'+it.length+'</span></h4>'+it.map(d => row(d)).join("")+'</div>';
   }).join("");
-  return hs.map(hlRow).join("") + '<details class="more"><summary>'+(hs.length?'Les ':'Voir les ')+plur(rest.length,"autre point","autres points")+' de la séance, par thème</summary><div>'+parts+'</div></details>';
+  return hs.map(hlRow).join("") + '<details class="more"><summary>'+(rest.length===1?(hs.length?"L'autre point de la séance":"Voir le point de la séance"):(hs.length?'Les ':'Voir les ')+plur(rest.length,"autre point","autres points")+' de la séance, par thème')+'</summary><div>'+parts+'</div></details>';
  }
 
  function renderChips(){
