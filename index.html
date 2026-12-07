@@ -139,15 +139,28 @@ input.field{flex:1 1 14rem}
 .results{margin-top:.6rem;border-bottom:1px solid var(--rule)}
 .btn{font:inherit;font-weight:700;color:var(--accent);background:transparent;border:1px solid var(--rule);border-radius:4px;padding:.5rem .9rem;cursor:pointer;margin-top:1rem}
 .btn:hover{border-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem;margin:.9rem 0 0}
+.chip{font:inherit;font-size:.92rem;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:999px;padding:.4rem .85rem;cursor:pointer;min-height:2.5rem}
+.chip span{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-left:.35rem}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip[aria-pressed="true"] span{color:var(--paper);opacity:.75}
+.grp{margin:.2rem 0 .6rem}
+.grp h4{font-family:var(--mono);font-size:.78rem;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:1rem 0 .2rem}
+.grp h4 span{margin-left:.4rem}
+details.fold{margin:1rem 0 .4rem;border-top:1px solid var(--rule)}
+details.fold>summary{padding:.7rem 0;color:var(--muted);font-size:.95rem;cursor:pointer}
+details.fold>summary b{color:var(--ink)}
+@media (max-width:640px){.chips{flex-wrap:nowrap;overflow-x:auto;margin-right:calc(-1*clamp(1rem,4vw,2.5rem));padding-bottom:.4rem;scrollbar-width:thin}.chip{flex:none}}
 </style>
 <section id="mandat">
  <div class="wrap">
   <h2>Chercher une décision</h2>
   <div class="tools">
    <input class="field" id="q" type="search" aria-label="Chercher dans toutes les décisions" placeholder="Un mot : école, subvention, tarifs…" autocomplete="off">
-   <select class="field" id="selTheme" aria-label="Thème"></select>
    <label class="switch" for="onlySplit"><input type="checkbox" id="onlySplit"> Votes non unanimes</label>
   </div>
+  <div class="chips" id="chips" role="group" aria-label="Thèmes"></div>
   <p class="count" id="count" aria-live="polite" hidden></p>
   <div class="results" id="results" hidden></div>
   <div id="previous">
@@ -208,6 +221,16 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
  const THEMES = {inst:"Institutions et vie du conseil", part:"Participation citoyenne", fin:"Finances et budget", pers:"Personnel municipal",
   urb:"Urbanisme, travaux et logement", edu:"École, enfance et jeunesse", sol:"Solidarités et santé", cult:"Culture, sport et associations",
   env:"Environnement et énergie", secu:"Prévention et sécurité", metro:"Métropole et partenaires", inter:"Action internationale", voeux:"Vœux et prises de position"};
+ const GROUPS = [
+  {id:"travaux", nom:"Travaux, urbanisme, logement", th:["urb"]},
+  {id:"argent", nom:"Argent de la commune", th:["fin"]},
+  {id:"ecole", nom:"École, enfance, jeunesse", th:["edu"]},
+  {id:"solidarites", nom:"Solidarités et santé", th:["sol"]},
+  {id:"culture", nom:"Culture, sport, associations", th:["cult"]},
+  {id:"cadre", nom:"Cadre de vie et sécurité", th:["env","secu"]},
+  {id:"positions", nom:"Prises de position et partenaires", th:["voeux","metro","inter"]},
+  {id:"mairie", nom:"Fonctionnement de la mairie", th:["inst","part","pers"], fold:true, ex:"désignations, indemnités, postes, règlement"}];
+ const grpOf = th => GROUPS.find(g => g.th.includes(th)) || GROUPS[GROUPS.length-1];
  const CATS = {voirie:"Chantier ou voirie", stat:"Circulation et stationnement", evt:"Événement", equip:"Équipement et cadre de vie", adm:"Administration", autre:"Autre"};
  const SHARED_LIMITS = ["Quand le résultat d'un vote n'est pas lisible ou pas publié, c'est indiqué au lieu d'être deviné.", "Le choix de l'essentiel et le classement par thème sont ceux de ce site, pas ceux des mairies."];
  const $ = id => document.getElementById(id);
@@ -283,7 +306,7 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
  }
  function detail(d){
   return '<article><h4>'+esc(d.t)+'</h4>'+(d.x?'<p>'+esc(d.x)+'</p>':'')+'<p><strong>Vote.</strong> '+esc(voteLabel(d.v))+'</p>'+
-   '<p class="meta"><span class="mono">'+esc(numLabel(d.n))+'</span> · '+esc(THEMES[d.th] || "")+(d.r?' · présenté par '+esc(d.r):'')+' · '+links(d)+'</p></article>';
+   '<p class="meta"><span class="mono">'+esc(numLabel(d.n))+'</span> · '+esc(grpOf(d.th).nom)+(d.r?' · présenté par '+esc(d.r):'')+' · '+links(d)+'</p></article>';
  }
  const hlRow = h => '<details class="h"><summary><span class="hs">'+h.c+'</span>'+groupTag(h)+'</summary><div class="det">'+h.n.map(n => detail(C.byKey[h.s+"|"+n])).join("")+'</div></details>';
  const row = (d, withDate) => '<details class="r"><summary><span class="num">'+(withDate && C.S.length > 1 ? court(d.s)+' · ' : '')+esc(numLabel(d.n))+'</span><span class="rt">'+esc(d.t)+'</span>'+tag(d.v)+'</summary><div class="det">'+detail(d)+'</div></details>';
@@ -302,16 +325,28 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
  function block(s){
   const hs = C.H[s.id] || [], inH = new Set(); hs.forEach(h => h.n.forEach(n => inH.add(n)));
   const rest = C.D.filter(d => d.s===s.id && !inH.has(d.n));
-  return hs.map(hlRow).join("") + (rest.length ? '<details class="more"><summary>'+(hs.length?'Les ':'Voir les ')+plur(rest.length,"autre point","autres points")+' de la séance</summary><div>'+rest.map(d => row(d)).join("")+'</div></details>' : "");
+  if(!rest.length) return hs.map(hlRow).join("");
+  const parts = GROUPS.map(g => {
+   const it = rest.filter(d => grpOf(d.th) === g);
+   if(!it.length) return "";
+   if(g.fold) return '<details class="fold"><summary><b>'+esc(g.nom)+'</b> · '+plur(it.length,"point","points")+' ('+esc(g.ex)+')</summary>'+it.map(d => row(d)).join("")+'</details>';
+   return '<div class="grp"><h4>'+esc(g.nom)+'<span>'+it.length+'</span></h4>'+it.map(d => row(d)).join("")+'</div>';
+  }).join("");
+  return hs.map(hlRow).join("") + '<details class="more"><summary>'+(hs.length?'Les ':'Voir les ')+plur(rest.length,"autre point","autres points")+' de la séance, par thème</summary><div>'+parts+'</div></details>';
  }
 
+ function renderChips(){
+  $("chips").innerHTML = GROUPS.map(g => { const n = C.D.filter(d => grpOf(d.th) === g).length; return n ? '<button type="button" class="chip" data-g="'+g.id+'" aria-pressed="'+(state.th===g.id)+'">'+esc(g.nom)+'<span>'+n+'</span></button>' : ""; }).join("");
+ }
+ function themeFromHash(){ const t = location.hash.replace(/^#/, "").split("/")[1] || ""; return GROUPS.some(g => g.id===t) ? t : ""; }
  function renderSearch(){
   const q = norm(state.q).trim(), active = !!(q || state.th || state.split);
   $("results").hidden = $("count").hidden = !active; $("previous").hidden = active;
   if(!active) return;
-  const rows = C.D.filter(d => (!state.th || d.th===state.th) && (!state.split || isSplit(d.v)) &&
-   (!q || norm([d.n,d.t,d.x||"",d.r||"",d.a||"",THEMES[d.th]||"",voteLabel(d.v)].join(" ")).includes(q)));
-  $("count").textContent = plur(rows.length,"décision trouvée","décisions trouvées") + " sur " + C.D.length;
+  const rows = C.D.filter(d => (!state.th || grpOf(d.th).id===state.th) && (!state.split || isSplit(d.v)) &&
+   (!q || norm([d.n,d.t,d.x||"",d.r||"",d.a||"",THEMES[d.th]||"",grpOf(d.th).nom,voteLabel(d.v)].join(" ")).includes(q)));
+  const g = state.th && GROUPS.find(x => x.id===state.th);
+  $("count").textContent = (g ? g.nom + " : " : "") + plur(rows.length,"décision trouvée","décisions trouvées") + " sur " + C.D.length + ", depuis le " + longd(C.S[C.S.length-1].id);
   $("results").innerHTML = rows.length ? rows.map(d => row(d, true)).join("") : '<p class="state">Rien ne correspond. Essayez un autre mot ou retirez un filtre.</p>';
  }
  function renderA(){
@@ -349,8 +384,8 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
   const prev = C.S.slice(1);
   $("sessions").innerHTML = prev.length ? prev.map(s => '<div class="session"><h3>'+esc(s.label)+'</h3><p class="facts">'+facts(s)+'</p>'+(s.note?'<p class="snote">'+esc(s.note)+'</p>':'')+'<div class="hl">'+block(s)+'</div></div>').join("")
    : '<p class="state">Les séances précédentes ne sont pas encore chargées pour cette commune. Chaque nouveau conseil sera ajouté ici.</p>';
-  $("selTheme").innerHTML = '<option value="">Tous les thèmes</option>' + Object.keys(THEMES).filter(k => C.D.some(d => d.th===k)).map(k => '<option value="'+k+'">'+esc(THEMES[k])+' ('+C.D.filter(d=>d.th===k).length+')</option>').join("");
-  state.q = ""; state.th = ""; state.split = false; $("q").value = ""; $("onlySplit").checked = false;
+  state.q = ""; state.th = themeFromHash(); state.split = false; $("q").value = ""; $("onlySplit").checked = false;
+  renderChips();
   renderSearch();
   // arrêtés
   $("arretes").hidden = !C.A.length;
@@ -366,7 +401,7 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
   $("limits").innerHTML = SHARED_LIMITS.concat(m.limites || []).map(l => "<li>"+esc(l)+"</li>").join("");
  }
 
- function current(){ const h = location.hash.replace(/^#/, ""); return COMMUNES.some(c => c[0]===h) ? h : COMMUNES[0][0]; }
+ function current(){ const h = location.hash.replace(/^#/, "").split("/")[0]; return COMMUNES.some(c => c[0]===h) ? h : COMMUNES[0][0]; }
  async function show(){
   const slug = current();
   $("nav").innerHTML = COMMUNES.map(c => '<a class="commune" href="#'+c[0]+'"'+(c[0]===slug?' aria-current="page"':'')+'>'+esc(c[1])+'</a>').join("");
@@ -375,7 +410,12 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
   catch(e){ if(current() === slug){ $("latest").innerHTML = '<p class="state">Les données de cette commune n\'ont pas pu être chargées. Rechargez la page pour réessayer.</p>'; $("factsLatest").textContent = ""; $("sessions").innerHTML = ""; } }
  }
  $("q").addEventListener("input", e => { state.q = e.target.value; if(C) renderSearch(); });
- $("selTheme").addEventListener("change", e => { state.th = e.target.value; if(C) renderSearch(); });
+ $("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if(!b || !C) return;
+  state.th = state.th === b.dataset.g ? "" : b.dataset.g;
+  history.replaceState(null, "", "#" + current() + (state.th ? "/" + state.th : ""));
+  renderChips(); renderSearch();
+ });
  $("onlySplit").addEventListener("change", e => { state.split = e.target.checked; if(C) renderSearch(); });
  $("qa").addEventListener("input", e => { stA.q = e.target.value; if(C) renderA(); });
  $("selCat").addEventListener("change", e => { stA.c = e.target.value; if(C) renderA(); });
