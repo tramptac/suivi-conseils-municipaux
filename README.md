@@ -1,6 +1,6 @@
 # Suivi des conseils municipaux
 
-Site test de suivi citoyen, indépendant et non affilié aux mairies, pour quatre communes de l'agglomération grenobloise : Gières, Saint-Martin-d'Hères, La Tronche et Grenoble.
+Site test de suivi citoyen, indépendant et non affilié aux mairies, pour quatre communes de l'agglomération grenobloise (Gières, Saint-Martin-d'Hères, La Tronche et Grenoble) et pour Grenoble-Alpes Métropole.
 
 Pour chaque conseil municipal : l'essentiel en une phrase par décision, le détail au clic (résumé, vote, lien vers le document de la mairie), puis le reste de l'ordre du jour.
 
