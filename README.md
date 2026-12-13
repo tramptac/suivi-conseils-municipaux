@@ -17,3 +17,7 @@ Pour chaque conseil municipal : l'essentiel en une phrase par décision, le dét
 - `data/<commune>.json` : les données d'une commune, un enregistrement par ligne (`meta`, `session`, `delib`, `essentiel`, `publication`, `arrete`).
 
 Une veille hebdomadaire met à jour les fichiers de données lorsque les mairies publient un nouveau conseil.
+
+## Flux RSS et e-mails
+
+`feed/<commune>.xml` contient l'essentiel des derniers conseils de chaque commune. Après chaque mise à jour des données, lancer `python3 tools/feeds.py` depuis la racine du dépôt : le script régénère les flux et garde dans `feed/state.json` la date de première parution de chaque séance, pour qu'un service d'envoi par e-mail (campagne RSS) n'envoie chaque séance qu'une fois.

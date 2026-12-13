@@ -56,6 +56,7 @@ section{padding:clamp(2rem,5vw,3.25rem) 0;border-top:1px solid var(--rule)}
 .bar i.pour{background:var(--pour)}.bar i.contre{background:var(--contre)}.bar i.abst{background:var(--abst)}
 .bar i.la{background:var(--accent)}.bar i.lb{background:var(--muted)}
 </style>
+<div class="beta" role="note"><div class="wrap"><b>Projet naissant.</b> Ce site est un essai : il continuera s'il vous est utile. <a href="#avis">Dites-moi ce que vous en pensez</a> ou recevez l'essentiel par e-mail.</div></div>
 <header class="mast">
  <div class="wrap">
   <div class="eyebrow"><span>Suivi citoyen indépendant, non affilié aux mairies</span><span id="maj"></span></div>
@@ -206,7 +207,41 @@ details.fold>summary b{color:var(--ink)}
 .src details>summary{display:grid;grid-template-columns:minmax(0,1fr) 1.25rem;gap:1.25rem;padding:.85rem 0;font-weight:700;color:var(--accent)}
 .src ul{margin:0 0 1rem;padding-left:1.1rem;display:grid;gap:.5rem;max-width:66ch}
 footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;color:var(--muted)}
+.beta{background:var(--ink);color:var(--paper);font-size:.92rem;padding:.55rem 0;line-height:1.4}
+.beta a{color:inherit;text-decoration:underline;text-decoration-thickness:1px}
+.avis{border-top:1px solid var(--rule)}
+.avis-lede{max-width:66ch}
+.avis-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin-top:1.25rem}
+.avis-card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:1.1rem 1.2rem}
+.avis-card h3{margin:0;font-size:1.15rem}
+.avis-card p{margin:.5rem 0 0}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-ink);font-weight:700;text-decoration:none;padding:.65rem 1.1rem;border-radius:5px;margin-top:.35rem;min-height:44px;box-sizing:border-box}
+.btn:hover{filter:brightness(1.08)}
+.btn-ghost{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+.avis-soon,.avis-addr{font-size:.9rem;color:var(--muted)}
 </style>
+<section id="avis" class="avis">
+ <div class="wrap">
+  <h2>Un projet qui démarre</h2>
+  <p class="avis-lede">Ce site est un essai lancé fin 2026 par un habitant de l'agglomération grenobloise, sans lien avec les mairies ni avec les partis. Il est gratuit et sans publicité. Il ne continuera, et ne s'étendra à d'autres communes, que s'il sert à des gens : votre avis décide de la suite.</p>
+  <div class="avis-grid">
+   <div class="avis-card">
+    <h3>Recevoir l'essentiel par e-mail</h3>
+    <p>Un court e-mail après chaque conseil de la commune de votre choix, avec le lien vers le détail des décisions. Désinscription en un clic.</p>
+    <p id="subWrap"><a class="btn" id="subBtn" href="#">S'inscrire</a></p>
+    <p class="avis-soon" id="subSoon" hidden>L'inscription ouvre dans quelques jours. En attendant, écrivez-moi et je vous préviendrai.</p>
+    <p class="avis-soon">Vous utilisez un lecteur de flux ? Abonnez-vous au <a id="feedLink" href="#">flux RSS</a>.</p>
+   </div>
+   <div class="avis-card">
+    <h3>Dites-moi si c'est utile</h3>
+    <p>Une ligne suffit : ce qui vous sert, ce qui manque, une commune à ajouter, une erreur repérée. Je lis tout.</p>
+    <p><a class="btn btn-ghost" id="mailBtn" href="#avis">Écrire un message</a></p>
+    <p class="avis-addr" id="mailAddr"></p>
+   </div>
+  </div>
+ </div>
+</section>
+
 <section id="sources" class="src">
  <div class="wrap">
   <h2>D'où ça vient</h2>
@@ -220,7 +255,7 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
 </section>
 
 <footer>
- <div class="wrap">Prototype de suivi citoyen. Ce site n'est pas un site officiel et n'est affilié à aucune mairie.</div>
+ <div class="wrap">Prototype de suivi citoyen. Ce site n'est pas un site officiel et n'est affilié à aucune mairie. Une erreur ? <a href="#avis" id="errLink">Signalez-la</a>.</div>
 </footer>
 
 <script>
@@ -245,6 +280,10 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
  const CATS = {voirie:"Chantier ou voirie", stat:"Circulation et stationnement", evt:"Événement", equip:"Équipement et cadre de vie", adm:"Administration", autre:"Autre"};
  const SHARED_LIMITS = ["Quand le résultat d'un vote n'est pas lisible ou pas publié, c'est indiqué au lieu d'être deviné.", "Le choix de l'essentiel et le classement par thème sont ceux de ce site, pas ceux des mairies."];
  const $ = id => document.getElementById(id);
+ // Inscription : adresse du formulaire Brevo (vide tant qu'il n'est pas créé).
+ const SUB_URL = "";
+ // Contact : l'adresse est assemblée ici pour ne pas apparaître telle quelle dans la page.
+ const MAIL = ["etiennetatur+mairie", "gmail.com"].join("@");
  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/['’]/g," ").toLowerCase();
  const MOIS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
@@ -416,6 +455,15 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
   // sources
   $("srcLinks").innerHTML = "Tout vient des documents publiés par " + esc(m.editeur || "la mairie") + " : " + (m.sources || []).map(s => '<a href="'+esc(s[1])+'">'+esc(s[0].charAt(0).toLowerCase()+s[0].slice(1))+'</a>').join(", ") + ".";
   $("limits").innerHTML = SHARED_LIMITS.concat(m.limites || []).map(l => "<li>"+esc(l)+"</li>").join("");
+  // avis et inscription
+  const nomC = COMMUNES.find(c => c[0]===current())[1];
+  const body = "Commune suivie : " + nomC + "\nCe site vous est-il utile ? (oui / un peu / non)\nCe qui vous sert :\nCe qui manque :\n";
+  $("mailBtn").href = "mailto:" + MAIL + "?subject=" + encodeURIComponent("Suivi des conseils : mon avis (" + nomC + ")") + "&body=" + encodeURIComponent(body);
+  $("errLink").href = "mailto:" + MAIL + "?subject=" + encodeURIComponent("Suivi des conseils : une erreur (" + nomC + ")") + "&body=" + encodeURIComponent("Séance et point concernés :\nCe qui est faux :\nLien vers le document officiel, si vous l'avez :\n");
+  $("mailAddr").textContent = "Ou directement : " + MAIL;
+  $("subWrap").hidden = !SUB_URL; $("subSoon").hidden = !!SUB_URL;
+  if(SUB_URL) $("subBtn").href = SUB_URL;
+  $("feedLink").href = "https://tramptac.github.io/suivi-conseils-municipaux/feed/" + current() + ".xml"; $("feedLink").textContent = "flux RSS de " + nomC;
  }
 
  function current(){ const h = location.hash.replace(/^#/, "").split("/")[0]; return COMMUNES.some(c => c[0]===h) ? h : COMMUNES[0][0]; }
@@ -437,8 +485,12 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;font-size:.9rem;co
  $("qa").addEventListener("input", e => { stA.q = e.target.value; if(C) renderA(); });
  $("selCat").addEventListener("change", e => { stA.c = e.target.value; if(C) renderA(); });
  $("arrMore").addEventListener("click", () => { stA.all = !stA.all; if(C) renderA(); });
+ document.addEventListener("click", e => {
+  const a = e.target.closest('a[href="#avis"]'); if(!a) return;
+  e.preventDefault(); $("avis").scrollIntoView({behavior:"smooth"});
+ });
  window.addEventListener("hashchange", show);
- show();
+ show().then(() => { if(location.hash === "#avis") $("avis").scrollIntoView(); });
 })();
 </script>
 </body>
